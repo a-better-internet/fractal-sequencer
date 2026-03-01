@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fractal Sequencer Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* Custom Space Age UI Adjustments */
+    :root {
+      --accent: #06b6d4; /* Cyan 500 */
+      --accent-glow: rgba(6, 182, 212, 0.6);
+      --step-off: #0f172a; /* Slate 900 */
+      --step-on: #06b6d4; /* Cyan 500 */
+      --step-play: #d946ef; /* Fuchsia 500 */
+    }
+
+    body {
+      background-color: #000000;
+      color: #ecfeff; /* Cyan 50 */
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .font-hud {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom Range Slider - HUD Style */
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 2px;
+      background: rgba(6, 182, 212, 0.2);
+      border-radius: 2px;
+      outline: none;
+      position: relative;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent-glow);
+      transition: all 0.2s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 15px var(--accent), 0 0 5px #fff;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    /* Select Menus - HUD Style */
+    select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2306b6d4'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.5rem center;
+      background-size: 1.2em;
+      transition: all 0.2s;
+    }
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    /* Sequencer Grid Elements */
+    .laneRow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .laneLabel {
+      width: 70px;
+      flex-shrink: 0;
+      font-size: 0.7rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: #67e8f9;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      text-shadow: 0 0 8px rgba(103, 232, 249, 0.4);
+    }
+    .grid-container {
+      flex: 1;
+      overflow-x: auto;
+      padding-bottom: 6px; /* Scrollbar clearance */
+    }
+    .grid {
+      display: grid;
+      gap: 4px;
+      min-width: max-content;
+    }
+    .step {
+      height: 28px;
+      width: 20px;
+      border-radius: 4px;
+      background: var(--step-off);
+      position: relative;
+      border: 1px solid rgba(6, 182, 212, 0.1);
+      transition: all 0.1s ease;
+    }
+    .step.on {
+      background: var(--step-on);
+      border-color: #fff;
+      box-shadow: 0 0 12px var(--accent-glow), inset 0 0 8px rgba(255,255,255,0.5);
+    }
+    .step.playing {
+      background: var(--step-play);
+      border-color: #fff;
+      transform: scale(1.15) translateY(-2px);
+      box-shadow: 0 0 15px rgba(217, 70, 239, 0.8), inset 0 0 10px rgba(255,255,255,0.8);
+      z-index: 10;
+    }
+    .step .idx {
+      position: absolute;
+      bottom: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #334155;
+    }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 2px;}
+    ::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.3); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(6, 182, 212, 0.8); box-shadow: 0 0 10px var(--accent); }
+
+    /* Hide initially */
+    .hidden-tab { display: none !important; }
+
+    /* Custom Checkbox */
+    input[type="checkbox"] {
+      appearance: none;
+      background-color: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      padding: 8px;
+      border-radius: 4px;
+      display: inline-block;
+      position: relative;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    input[type="checkbox"]:checked {
+      background-color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+    input[type="checkbox"]:checked::after {
+      content: '\2714';
+      font-size: 12px;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+    }
+    
+    .hud-border {
+      box-shadow: inset 0 0 20px rgba(6, 182, 212, 0.05);
+    }
+  </style>
+</head>
+<body class="antialiased flex flex-col h-screen overflow-hidden relative selection:bg-cyan-900 selection:text-cyan-50">
+
+  <!-- Space Background FX -->
+  <div class="absolute inset-0 z-0 pointer-events-none opacity-40 mix-blend-screen" 
+       style="background-image: radial-gradient(circle at 50% -20%, #082f49 0%, transparent 60%), radial-gradient(circle at 100% 100%, #4a044e 0%, transparent 50%);">
+  </div>
+  <div class="absolute inset-0 z-0 pointer-events-none opacity-[0.03]"
+       style="background-image: linear-gradient(rgba(6, 182, 212, 0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(6, 182, 212, 0.5) 1px, transparent 1px); background-size: 30px 30px;">
+  </div>
+
+  <!-- TOP BAR -->
+  <header class="relative z-20 bg-black/40 backdrop-blur-xl border-b border-cyan-900/40 p-4 flex flex-col sm:flex-row justify-between items-center gap-4 shrink-0 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg border border-cyan-400/50 bg-slate-900/80 flex items-center justify-center shadow-[0_0_15px_rgba(6,182,212,0.3)]">
+        <svg class="w-5 h-5 text-cyan-400 drop-shadow-[0_0_5px_rgba(34,211,238,0.8)]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+      </div>
+      <h1 class="text-xl font-bold tracking-wide bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-fuchsia-500 drop-shadow-sm uppercase">Fractal Sequencer</h1>
+    </div>
+
+    <div class="flex items-center gap-5 bg-slate-900/60 p-2 px-4 rounded-full border border-cyan-900/50 backdrop-blur-md shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+      <button id="startBtn" class="px-5 py-1.5 border border-cyan-700/50 hover:border-cyan-400 bg-cyan-950/30 hover:bg-cyan-900/50 text-cyan-300 text-xs font-hud font-bold uppercase tracking-widest rounded-full transition-all flex items-center gap-2 hover:shadow-[0_0_15px_rgba(34,211,238,0.4)]">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"/></svg> Init
+      </button>
+      <button id="stopBtn" disabled class="px-5 py-1.5 border border-fuchsia-900/50 hover:border-fuchsia-500 bg-fuchsia-950/30 hover:bg-fuchsia-900/50 disabled:opacity-30 disabled:border-transparent text-fuchsia-300 text-xs font-hud font-bold uppercase tracking-widest rounded-full transition-all flex items-center gap-2 disabled:hover:shadow-none hover:shadow-[0_0_15px_rgba(217,70,239,0.4)]">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd"/></svg> Halt
+      </button>
+      <div class="w-[1px] h-6 bg-cyan-900/50 mx-1"></div>
+      <div class="flex flex-col items-center min-w-[50px]">
+        <label for="tempo" class="text-[9px] text-cyan-500/70 font-hud tracking-widest uppercase">BPM</label>
+        <span id="tempoVal" class="text-sm font-hud text-cyan-100 drop-shadow-[0_0_5px_rgba(34,211,238,0.5)]">110</span>
+      </div>
+      <input type="range" id="tempo" min="40" max="220" step="1" value="110" class="w-20" />
+      <div class="w-[1px] h-6 bg-cyan-900/50 mx-1"></div>
+      <div class="flex flex-col items-center min-w-[50px]">
+        <label for="masterVol" class="text-[9px] text-cyan-500/70 font-hud tracking-widest uppercase">Master</label>
+        <span id="masterVolVal" class="text-sm font-hud text-cyan-100 drop-shadow-[0_0_5px_rgba(34,211,238,0.5)]">80</span>
+      </div>
+      <input type="range" id="masterVol" min="0" max="1" step="0.01" value="0.8" class="w-20" />
+      <span class="w-2.5 h-2.5 rounded-full bg-slate-700 ml-3 transition-all duration-300 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]" id="statusDot" title="Audio stopped"></span>
+    </div>
+  </header>
+
+  <!-- MAIN LAYOUT -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative z-10">
+    
+    <!-- LEFT PANEL: Controls -->
+    <div class="w-full lg:w-[480px] flex flex-col bg-slate-950/60 backdrop-blur-xl border-r border-cyan-900/30 shrink-0 h-full shadow-[10px_0_30px_rgba(0,0,0,0.5)]">
+      <!-- Tabs -->
+      <div class="flex p-3 gap-2 bg-black/40 border-b border-cyan-900/30 shrink-0">
+        <button class="tab-btn flex-1 py-2 px-2 text-[10px] font-hud uppercase tracking-widest rounded bg-cyan-900/40 text-cyan-100 border border-cyan-500/50 shadow-[0_0_10px_rgba(6,182,212,0.2)] transition-all" data-target="tab-sequencer">Sequence</button>
+        <button class="tab-btn flex-1 py-2 px-2 text-[10px] font-hud uppercase tracking-widest rounded text-cyan-600/70 hover:text-cyan-300 border border-transparent hover:border-cyan-900 transition-all" data-target="tab-synth">Synthesis</button>
+        <button class="tab-btn flex-1 py-2 px-2 text-[10px] font-hud uppercase tracking-widest rounded text-cyan-600/70 hover:text-cyan-300 border border-transparent hover:border-cyan-900 transition-all" data-target="tab-fx">FX / Chaos</button>
+        <button class="tab-btn flex-1 py-2 px-2 text-[10px] font-hud uppercase tracking-widest rounded text-cyan-600/70 hover:text-cyan-300 border border-transparent hover:border-cyan-900 transition-all" data-target="tab-mixer">Telemetry</button>
+      </div>
+
+      <!-- Scrollable Settings -->
+      <div class="flex-1 overflow-y-auto p-5 custom-scrollbar">
+        
+        <!-- TAB: SEQUENCER -->
+        <div id="tab-sequencer" class="tab-content flex flex-col gap-6">
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full inline-block shadow-[0_0_5px_#22d3ee]"></span> Matrix Structure
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-slate-900/50 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Active Lanes</label></div>
+                <select id="lanes" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2 focus:ring-1 focus:ring-cyan-500"><option value="2" selected>Dual Array (2)</option><option value="3">Tri Array (3)</option></select>
+              </div>
+              <div class="bg-slate-900/50 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Recursion Depth</label><span id="depthVal" class="text-xs text-fuchsia-400 font-hud">3</span></div>
+                <input type="range" id="depth" min="0" max="6" step="1" value="3" />
+              </div>
+            </div>
+            
+            <div class="space-y-5 bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Lane Alpha Steps</label><span id="stepsVal" class="text-xs text-cyan-300 font-hud">32</span></div>
+                <input type="range" id="steps" min="8" max="64" step="1" value="32" />
+              </div>
+              <div id="steps2Group">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Lane Beta Steps</label><span id="steps2Val" class="text-xs text-cyan-300 font-hud">21</span></div>
+                <input type="range" id="steps2" min="8" max="64" step="1" value="21" />
+              </div>
+              <div id="steps3Group">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Lane Gamma Steps</label><span id="steps3Val" class="text-xs text-cyan-300 font-hud">13</span></div>
+                <input type="range" id="steps3" min="8" max="64" step="1" value="13" />
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-fuchsia-400 rounded-full inline-block shadow-[0_0_5px_#f0abfc]"></span> Algorithmic Rules
+            </h3>
+            <div class="grid grid-cols-1 gap-4">
+              <div class="bg-slate-900/50 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase block mb-2">Rhythm Generation</label>
+                <select id="rhythmRule" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2 focus:ring-1 focus:ring-cyan-500">
+                  <option value="cantor">Cantor Set (Fractal)</option>
+                  <option value="binarySplit">Binary Split (Cellular)</option>
+                  <option value="euclid">Euclidean Rhythms</option>
+                  <option value="rule90">Rule 90 (Automaton)</option>
+                </select>
+                <div id="ePulsesGroup" class="mt-4 hidden p-3 bg-black/40 border border-cyan-900/40 rounded">
+                  <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Euclidean Pulses</label><span id="ePulsesVal" class="text-xs text-fuchsia-400 font-hud">8</span></div>
+                  <input type="range" id="ePulses" min="1" max="31" step="1" value="8" />
+                </div>
+              </div>
+
+              <div class="bg-slate-900/50 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase block mb-2">Pitch Evolution</label>
+                <select id="melodyRule" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2 focus:ring-1 focus:ring-cyan-500">
+                  <option value="thue">Thue–Morse (Infinite Walk)</option>
+                  <option value="fibo">Fibonacci Sequence mod 8</option>
+                  <option value="brown">Brownian Motion</option>
+                  <option value="pend">Pendulum Arpeggiator</option>
+                  <option value="prime">Prime Numbers mod 8</option>
+                  <option value="lsys">L-System (Fibonacci Word)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: SYNTH -->
+        <div id="tab-synth" class="tab-content hidden-tab flex flex-col gap-6">
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full inline-block shadow-[0_0_5px_#22d3ee]"></span> Oscillator Core
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-slate-900/50 hud-border p-4 rounded-xl border border-cyan-900/30 space-y-4">
+                <div>
+                  <label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase block mb-2">Root Freq</label>
+                  <select id="root" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2"><option>C</option><option>C#</option><option>D</option><option>D#</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>G#</option><option>A</option><option>A#</option><option>B</option></select>
+                </div>
+                <div>
+                  <label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase block mb-2">Mode/Scale</label>
+                  <select id="scale" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2"><option value="maj">Major (Ionian)</option><option value="min">Minor (Aeolian)</option><option value="pent">Minor Pentatonic</option><option value="dor">Dorian</option></select>
+                </div>
+              </div>
+              
+              <div class="bg-slate-900/50 hud-border p-4 rounded-xl border border-cyan-900/30 space-y-4">
+                <div>
+                  <label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase block mb-2">Timbre Preset</label>
+                  <select id="preset" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2"><option value="pure">Sine Pure</option><option value="bells">FM Chime</option><option value="wurli">Electric Wurli</option><option value="pad">Sub Pad</option><option value="glass" selected>Crystalline</option></select>
+                </div>
+                <div>
+                  <label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase block mb-2">Base Waveform</label>
+                  <select id="wave" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2"><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full inline-block shadow-[0_0_5px_#22d3ee]"></span> Shaping
+            </h3>
+            <div class="grid grid-cols-1 gap-5 bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Cutoff Freq (Hz)</label><span id="cutoffVal" class="text-xs text-fuchsia-400 font-hud">2200</span></div>
+                <input type="range" id="cutoff" min="200" max="12000" step="1" value="2200" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Resonance (Q)</label><span id="resonanceVal" class="text-xs text-fuchsia-400 font-hud">1.0</span></div>
+                <input type="range" id="resonance" min="0.1" max="20" step="0.1" value="1" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Amp Release (s)</label><span id="releaseVal" class="text-xs text-fuchsia-400 font-hud">0.30</span></div>
+                <input type="range" id="release" min="0.05" max="2.0" step="0.05" value="0.30" />
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-fuchsia-400 rounded-full inline-block shadow-[0_0_5px_#f0abfc]"></span> Spectral Bloom
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Intensity %</label><span id="bloomAmtVal" class="text-xs text-fuchsia-400 font-hud">35</span></div>
+                <input type="range" id="bloomAmt" min="0" max="100" step="1" value="35" />
+              </div>
+              <div class="bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Harmonic Depth</label><span id="bloomDepthVal" class="text-xs text-fuchsia-400 font-hud">2</span></div>
+                <input type="range" id="bloomDepth" min="0" max="4" step="1" value="2" />
+              </div>
+              <div class="col-span-2 bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Swell Time (s)</label><span id="bloomRateVal" class="text-xs text-fuchsia-400 font-hud">0.60</span></div>
+                <input type="range" id="bloomRate" min="0.05" max="2.5" step="0.05" value="0.6" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: FX / GROOVE -->
+        <div id="tab-fx" class="tab-content hidden-tab flex flex-col gap-6">
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full inline-block shadow-[0_0_5px_#22d3ee]"></span> Spatial Emitters
+            </h3>
+            <div class="grid grid-cols-1 gap-5 bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+              <h4 class="text-[9px] font-hud tracking-widest text-cyan-600 uppercase">Echo Module</h4>
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Delay Time (s)</label><span id="dTimeVal" class="text-xs text-fuchsia-400 font-hud">0.25</span></div>
+                <input type="range" id="dTime" min="0" max="0.8" step="0.01" value="0.25" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Feedback Loop</label><span id="dFbVal" class="text-xs text-fuchsia-400 font-hud">0.35</span></div>
+                <input type="range" id="dFb" min="0" max="0.85" step="0.01" value="0.35" />
+              </div>
+              <div class="pb-4 border-b border-cyan-900/40">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Echo Mix</label><span id="dMixVal" class="text-xs text-fuchsia-400 font-hud">0.25</span></div>
+                <input type="range" id="dMix" min="0" max="1" step="0.01" value="0.25" />
+              </div>
+              
+              <h4 class="text-[9px] font-hud tracking-widest text-cyan-600 uppercase mt-2">Convolution Hall</h4>
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Reverb Mix</label><span id="rMixVal" class="text-xs text-fuchsia-400 font-hud">0.40</span></div>
+                <input type="range" id="rMix" min="0" max="1" step="0.01" value="0.40" />
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full inline-block shadow-[0_0_5px_#22d3ee]"></span> Grid Entropy
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Swing %</label><span id="swingVal" class="text-xs text-fuchsia-400 font-hud">0</span></div>
+                <input type="range" id="swing" min="0" max="75" step="1" value="0" />
+              </div>
+              <div class="bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Jitter %</label><span id="jitterVal" class="text-xs text-fuchsia-400 font-hud">0</span></div>
+                <input type="range" id="jitter" min="0" max="100" step="1" value="0" />
+              </div>
+              <div class="bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Random %</label><span id="randVal" class="text-xs text-fuchsia-400 font-hud">0</span></div>
+                <input type="range" id="rand" min="0" max="100" step="1" value="0" />
+              </div>
+              <div class="bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Mutation %</label><span id="mutationVal" class="text-xs text-fuchsia-400 font-hud">0</span></div>
+                <input type="range" id="mutation" min="0" max="100" step="1" value="0" />
+              </div>
+              <div class="col-span-2 bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Gate Length %</label><span id="gateVal" class="text-xs text-fuchsia-400 font-hud">80</span></div>
+                <input type="range" id="gate" min="10" max="100" step="1" value="80" />
+              </div>
+            </div>
+          </div>
+          
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-fuchsia-400 rounded-full inline-block shadow-[0_0_5px_#f0abfc]"></span> Circuit Drift
+            </h3>
+            <div class="grid grid-cols-1 gap-5 bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">VCO Detune (cents)</label><span id="driftDetuneVal" class="text-xs text-fuchsia-400 font-hud">6.0</span></div>
+                <input type="range" id="driftDetune" min="0" max="25" step="0.1" value="6.0" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">VCF Drift (Hz)</label><span id="driftCutoffVal" class="text-xs text-fuchsia-400 font-hud">120</span></div>
+                <input type="range" id="driftCutoff" min="0" max="800" step="1" value="120" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">LFO Rate (s)</label><span id="driftRateVal" class="text-xs text-fuchsia-400 font-hud">3.0</span></div>
+                <input type="range" id="driftRate" min="0.2" max="8" step="0.1" value="3.0" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: MIXER -->
+        <div id="tab-mixer" class="tab-content hidden-tab flex flex-col gap-6">
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-2">
+              <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full inline-block shadow-[0_0_5px_#22d3ee]"></span> Array Output Mix
+            </h3>
+            <div class="space-y-4">
+              <!-- Lane 1 -->
+              <div class="bg-slate-900/50 p-4 rounded-xl border border-cyan-900/40 border-l-[3px] border-l-cyan-400 shadow-[inset_0_0_20px_rgba(6,182,212,0.05)]">
+                <div class="flex justify-between mb-3"><span class="text-[10px] font-hud tracking-widest uppercase text-cyan-300">Alpha Array</span></div>
+                <div class="grid grid-cols-2 gap-6">
+                  <div>
+                    <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Volume</label><span id="vol1Val" class="text-xs text-fuchsia-400 font-hud">0.90</span></div>
+                    <input type="range" id="vol1" min="0" max="1" step="0.01" value="0.9" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Pan (L/R)</label></div>
+                    <input type="range" id="pan1" min="-1" max="1" step="0.01" value="-0.25" />
+                  </div>
+                </div>
+              </div>
+              <!-- Lane 2 -->
+              <div class="bg-slate-900/50 p-4 rounded-xl border border-cyan-900/40 border-l-[3px] border-l-fuchsia-500 shadow-[inset_0_0_20px_rgba(217,70,239,0.05)]">
+                <div class="flex justify-between mb-3"><span class="text-[10px] font-hud tracking-widest uppercase text-fuchsia-400">Beta Array</span></div>
+                <div class="grid grid-cols-2 gap-6">
+                  <div>
+                    <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Volume</label><span id="vol2Val" class="text-xs text-fuchsia-400 font-hud">0.85</span></div>
+                    <input type="range" id="vol2" min="0" max="1" step="0.01" value="0.85" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Pan (L/R)</label></div>
+                    <input type="range" id="pan2" min="-1" max="1" step="0.01" value="0.25" />
+                  </div>
+                </div>
+              </div>
+              <!-- Lane 3 -->
+              <div id="lane3MixGroup" class="bg-slate-900/50 p-4 rounded-xl border border-cyan-900/40 border-l-[3px] border-l-blue-500 shadow-[inset_0_0_20px_rgba(59,130,246,0.05)]">
+                <div class="flex justify-between mb-3"><span class="text-[10px] font-hud tracking-widest uppercase text-blue-400">Gamma Array</span></div>
+                <div class="grid grid-cols-2 gap-6">
+                  <div>
+                    <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Volume</label><span id="vol3Val" class="text-xs text-fuchsia-400 font-hud">0.80</span></div>
+                    <input type="range" id="vol3" min="0" max="1" step="0.01" value="0.8" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Pan (L/R)</label></div>
+                    <input type="range" id="pan3" min="-1" max="1" step="0.01" value="0.0" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <h3 class="text-[11px] font-hud text-cyan-300 uppercase tracking-[0.2em] border-b border-cyan-900/50 pb-2 flex items-center gap-3">
+              <input type="checkbox" id="droneOn" checked />
+              <label for="droneOn" class="cursor-pointer">Subspace Drone</label>
+            </h3>
+            <div class="grid grid-cols-1 gap-4 bg-slate-900/30 hud-border p-4 rounded-xl border border-cyan-900/30">
+              <div class="grid grid-cols-2 gap-5">
+                <div>
+                  <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Level</label><span id="droneVolVal" class="text-xs text-fuchsia-400 font-hud">0.18</span></div>
+                  <input type="range" id="droneVol" min="0" max="1" step="0.01" value="0.18" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Trigger Rate</label><span id="droneBarsVal" class="text-xs text-fuchsia-400 font-hud">4</span></div>
+                  <input type="range" id="droneBars" min="1" max="8" step="1" value="4" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-5 mt-2">
+                <div>
+                  <label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase block mb-2">Chord Type</label>
+                  <select id="droneMode" class="w-full bg-slate-950 text-cyan-100 font-hud text-xs border border-cyan-800/60 rounded p-2"><option value="triad">Triad</option><option value="seventh">Seventh</option><option value="sus2" selected>Sus2</option></select>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-2"><label class="text-[10px] font-hud tracking-wider text-cyan-500 uppercase">Octave Spread</label><span id="droneSpreadVal" class="text-xs text-fuchsia-400 font-hud">1</span></div>
+                  <input type="range" id="droneSpread" min="0" max="2" step="1" value="1" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Visuals -->
+    <div class="flex-1 flex flex-col p-6 overflow-hidden relative z-0">
+      
+      <!-- Analyzer Canvas -->
+      <div class="h-32 w-full bg-[#020617] rounded-xl border border-cyan-900/50 mb-6 relative overflow-hidden flex-shrink-0 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
+        <canvas id="visualizer" class="absolute inset-0 w-full h-full"></canvas>
+        <div class="absolute top-3 left-4 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] animate-pulse"></span>
+            <span class="text-[10px] text-cyan-400/80 font-hud uppercase tracking-widest drop-shadow-md">Master Telemetry</span>
+        </div>
+      </div>
+
+      <!-- Sequencer Visualizer -->
+      <div class="flex-1 bg-[#020617]/80 backdrop-blur-md border border-cyan-900/50 rounded-xl p-5 flex flex-col overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] relative">
+        <h2 class="text-[10px] font-hud font-bold text-cyan-500 uppercase tracking-widest mb-5 flex items-center gap-2">
+           <svg class="w-4 h-4 text-cyan-400 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+           Polyrhythm Matrix
+        </h2>
+        <div id="stepsGrid" class="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-6" aria-label="step grids">
+          <!-- Built dynamically: one row per lane -->
+        </div>
+        
+        <!-- Info Footer inside visuals -->
+        <div class="absolute bottom-4 left-6 right-6 text-[9px] font-hud tracking-wider text-cyan-600 border-t border-cyan-900/30 pt-3 pointer-events-none flex justify-between">
+          <span>// Fractal depth modifies generation</span>
+          <span>// Master Convolution Reverb active</span>
+        </div>
+      </div>
+      
+    </div>
+  </main>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      // ---------- Helpers ----------
+      const $ = (id) => document.getElementById(id);
+      const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
+      const setText = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+
+      // ---------- UI Tabs ----------
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabContents = document.querySelectorAll('.tab-content');
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabBtns.forEach(b => {
+            b.classList.remove('bg-cyan-900/40', 'text-cyan-100', 'border-cyan-500/50', 'shadow-[0_0_10px_rgba(6,182,212,0.2)]');
+            b.classList.add('text-cyan-600/70', 'border-transparent');
+          });
+          btn.classList.add('bg-cyan-900/40', 'text-cyan-100', 'border-cyan-500/50', 'shadow-[0_0_10px_rgba(6,182,212,0.2)]');
+          btn.classList.remove('text-cyan-600/70', 'border-transparent');
+          
+          tabContents.forEach(tc => tc.classList.add('hidden-tab'));
+          $(btn.dataset.target).classList.remove('hidden-tab');
+        });
+      });
+
+      // ---------- UI refs ----------
+      const startBtn = $('startBtn');
+      const stopBtn  = $('stopBtn');
+      const statusDot = $('statusDot');
+      
+      const tempo = $('tempo'); const tempoVal = $('tempoVal');
+      const masterVol = $('masterVol'); const masterVolVal = $('masterVolVal');
+      
+      const lanesSel = $('lanes');
+      const steps1 = $('steps'); const stepsVal = $('stepsVal');
+      const steps2 = $('steps2'); const steps2Val = $('steps2Val');
+      const steps3 = $('steps3'); const steps3Val = $('steps3Val');
+      const steps2Group = $('steps2Group'); const steps3Group = $('steps3Group');
+      const depth = $('depth'); const depthVal = $('depthVal');
+      
+      const rhythmRule = $('rhythmRule');
+      const ePulsesGroup = $('ePulsesGroup');
+      const ePulses = $('ePulses'); const ePulsesVal = $('ePulsesVal');
+      const melodyRule = $('melodyRule');
+      
+      const rootSel = $('root'); const scaleSel = $('scale');
+      const waveSel = $('wave'); const presetSel = $('preset');
+      
+      const cutoff = $('cutoff'); const cutoffVal = $('cutoffVal');
+      const resonance = $('resonance'); const resonanceVal = $('resonanceVal');
+      const release = $('release'); const releaseVal = $('releaseVal');
+      
+      const dTime = $('dTime'); const dTimeVal = $('dTimeVal');
+      const dFb = $('dFb'); const dFbVal = $('dFbVal');
+      const dMix = $('dMix'); const dMixVal = $('dMixVal');
+      const rMix = $('rMix'); const rMixVal = $('rMixVal');
+      
+      const swing = $('swing'); const swingVal = $('swingVal');
+      const jitter = $('jitter'); const jitterVal = $('jitterVal');
+      const gate = $('gate'); const gateVal = $('gateVal');
+      const rand = $('rand'); const randVal = $('randVal');
+      const mutation = $('mutation'); const mutationVal = $('mutationVal');
+      
+      const bloomAmt = $('bloomAmt'); const bloomAmtVal = $('bloomAmtVal');
+      const bloomRate = $('bloomRate'); const bloomRateVal = $('bloomRateVal');
+      const bloomDepth = $('bloomDepth'); const bloomDepthVal = $('bloomDepthVal');
+      
+      const driftDetune = $('driftDetune'); const driftDetuneVal = $('driftDetuneVal');
+      const driftCutoff = $('driftCutoff'); const driftCutoffVal = $('driftCutoffVal');
+      const driftRate   = $('driftRate');   const driftRateVal   = $('driftRateVal');
+      
+      const vol1 = $('vol1'); const vol1Val = $('vol1Val'); const pan1 = $('pan1');
+      const vol2 = $('vol2'); const vol2Val = $('vol2Val'); const pan2 = $('pan2');
+      const vol3 = $('vol3'); const vol3Val = $('vol3Val'); const pan3 = $('pan3');
+      const lane3MixGroup = $('lane3MixGroup');
+      
+      const droneOn = $('droneOn');
+      const droneVol = $('droneVol'); const droneVolVal = $('droneVolVal');
+      const droneBars = $('droneBars'); const droneBarsVal = $('droneBarsVal');
+      const droneMode = $('droneMode');
+      const droneSpread = $('droneSpread'); const droneSpreadVal = $('droneSpreadVal');
+      
+      const stepsGrid = $('stepsGrid');
+      const canvas = $('visualizer');
+      const canvasCtx = canvas.getContext('2d');
+
+      // Resize Canvas safely
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // ---------- State ----------
+      const MAX_LANES = 3;
+      let laneCount = 2;
+      let audioCtx = null;
+      
+      // Nodes
+      let masterGain, finalVol, comp, limiter, dcBlock, filter, dryGain, wetGain, delayNode, fbGain;
+      let reverbNode, revWetGain, revDryGain, analyser;
+      let driftDetuneCS = null, driftCutoffCS = null, driftTimer = null;
+      let animationFrameId = null;
+
+      const laneGains = new Array(MAX_LANES).fill(null);
+      const lanePans  = new Array(MAX_LANES).fill(null);
+      
+      let droneGain = null, droneTimer = null, nextDroneDegree = 0;
+      let isRunning = false;
+      let scheduleTimer = null;
+      
+      const nextNoteTime = new Array(MAX_LANES).fill(0);
+      const currentStep = new Array(MAX_LANES).fill(0);
+      const visualStep = new Array(MAX_LANES).fill(0);
+      const patterns = new Array(MAX_LANES).fill(null);
+      const pitches = new Array(MAX_LANES).fill(null);
+      const laneSteps = new Array(MAX_LANES).fill(16);
+      const gridCells = new Array(MAX_LANES).fill(null).map(()=>[]);
+
+      // ---------- Musical utils ----------
+      const NOTE_INDEX = { 'C':0,'C#':1,'D':2,'D#':3,'E':4,'F':5,'F#':6,'G':7,'G#':8,'A':9,'A#':10,'B':11 };
+      const SCALES = {
+        maj:[0,2,4,5,7,9,11], min:[0,2,3,5,7,8,10],
+        pent:[0,3,5,7,10], dor:[0,2,3,5,7,9,10]
+      };
+      function midiToHz(m){ return 440 * Math.pow(2,(m-69)/12); }
+      function degreeToMidi(rootMidi, degree, scaleSet){
+        const oct = Math.floor(degree / scaleSet.length);
+        const idx = degree % scaleSet.length;
+        return rootMidi + oct*12 + scaleSet[idx];
+      }
+
+      // ---------- Rhythm generators ----------
+      function applyRule(bits, rule, mutationPct=0){
+        const out = [];
+        for(const b of bits){
+          let symbol = b;
+          if(mutationPct > 0 && Math.random()*100 < mutationPct){ symbol = 1 - symbol; }
+          if(rule==='cantor'){
+            if(symbol===1) out.push(1,0,1); else out.push(0,0,0);
+          } else { // binarySplit
+            if(symbol===1) out.push(1,0); else out.push(0,0);
+          }
+        }
+        return out;
+      }
+
+      function euclid(pulses, steps){
+        pulses = Math.max(0, Math.min(pulses, steps));
+        if(steps<=0) return [];
+        if(pulses===0) return new Array(steps).fill(0);
+        if(pulses===steps) return new Array(steps).fill(1);
+        const counts=[], rema=[];
+        let divisor = steps - pulses, level = 0;
+        rema.push(pulses);
+        while(true){
+          counts.push(Math.floor(divisor / rema[level]));
+          rema.push(divisor % rema[level]);
+          divisor = rema[level];
+          level++;
+          if(rema[level] <= 1){ counts.push(divisor); break; }
+        }
+        const build = (lvl) => {
+          if(lvl === -1) return [0];
+          if(lvl === -2) return [1];
+          let res = [];
+          const a = build(lvl-1); const b = build(lvl-2);
+          for(let i=0;i<counts[lvl];i++) res = res.concat(a);
+          if(rema[lvl] !== 0) res = res.concat(b);
+          return res;
+        };
+        let seq = build(level);
+        while(seq[0] !== 1){ seq.push(seq.shift()); }
+        if(seq.length > steps) seq = seq.slice(0, steps);
+        while(seq.length < steps) seq = seq.concat(seq).slice(0, steps);
+        return seq;
+      }
+
+      function rule90Pattern(stepsLen, iterations){
+        let prev = new Array(stepsLen).fill(0); prev[Math.floor(stepsLen/2)] = 1;
+        const iters = Math.max(1, iterations|0);
+        for(let t=0;t<iters;t++){
+          const next = new Array(stepsLen).fill(0);
+          for(let i=0;i<stepsLen;i++){
+            const L = prev[(i-1+stepsLen)%stepsLen];
+            const R = prev[(i+1)%stepsLen];
+            next[i] = L ^ R;
+          }
+          prev = next;
+        }
+        return prev;
+      }
+
+      function fractalRhythm(depthVal, stepsLen, rule, randPct=0, mutationPct=0){
+        let out;
+        if(rule === 'euclid'){
+          const max = Math.max(1, stepsLen-1);
+          const pulses = Math.max(1, Math.min(max, +ePulses.value||1));
+          out = euclid(pulses, stepsLen);
+        } else if(rule === 'rule90'){
+          out = rule90Pattern(stepsLen, Math.max(1, depthVal*3));
+        } else {
+          let seq = [1];
+          for(let i=0;i<depthVal;i++){
+            seq = applyRule(seq, rule, mutationPct);
+            if(seq.length > 8192) break;
+          }
+          out = new Array(stepsLen).fill(0);
+          for(let i=0;i<stepsLen;i++){
+            let v = seq[i % seq.length] ? 1 : 0;
+            if(randPct > 0 && Math.random()*100 < randPct){ v = 1 - v; }
+            out[i] = v;
+          }
+        }
+        if (!out.includes(1)) out[0] = 1;
+        return out;
+      }
+
+      // ---------- Melody generators ----------
+      function thueMorse(n){ let c=0; while(n){ c ^= (n & 1); n>>=1; } return c; }
+      function fiboModSeq(len){
+        const arr = new Array(len); let a=0, b=1;
+        for(let i=0;i<len;i++){ const f = (i===0?0:(i===1?1:(a+b))); if(i>=2){ a=b; b=f; } arr[i] = f % 8; }
+        return arr;
+      }
+      function primesMod8(len){
+        const res = []; let n=2;
+        while(res.length < len){
+          let prime = true;
+          for(let i=2;i*i<=n;i++){ if(n%i===0){ prime=false; break; } }
+          if(prime) res.push(n % 8);
+          n++;
+        }
+        return res;
+      }
+      function lsysFib(len){
+        let s = 'A';
+        while(s.length < len){
+          let next = '';
+          for(const ch of s){ if(ch==='A') next += 'AB'; else next += 'A'; }
+          s = next;
+          if(s.length > 8192) break;
+        }
+        const out = new Array(len); let deg = 6;
+        for(let i=0;i<len;i++){
+          const ch = s[i % s.length]; deg += (ch==='A' ? +1 : -2);
+          if(deg < 0) deg = 0; out[i] = deg;
+        }
+        return out;
+      }
+
+      function fractalMelody(len, mode, randPct=0){
+        const out = new Array(len);
+        if(mode==='thue'){
+          let deg = 7;
+          for(let i=0;i<len;i++){
+            const t = thueMorse(i); deg += (t ? +1 : -2); if(deg<0) deg = 0;
+            let d = deg; if(randPct > 0 && Math.random()*100 < randPct){ d = Math.max(0, deg + (Math.random()<0.5?-1:+1)); }
+            out[i] = d;
+          }
+        } else if(mode==='fibo'){
+          const f = fiboModSeq(len);
+          for(let i=0;i<len;i++){
+            let d = f[i]; if(randPct > 0 && Math.random()*100 < randPct){ d = (d + 1) % 8; } out[i] = d;
+          }
+        } else if(mode==='brown'){
+          let deg = 4;
+          for(let i=0;i<len;i++){
+            const step = Math.random()<0.5 ? 0 : (Math.random()<0.5 ? -1 : +1);
+            deg = Math.max(0, deg + step);
+            let d = deg; if(randPct>0 && Math.random()*100<randPct){ d = Math.max(0, d + (Math.random()<0.5?-1:+1)); }
+            out[i] = d;
+          }
+        } else if(mode==='pend'){
+          let deg = 0, dir = +1, maxDeg = 7;
+          for(let i=0;i<len;i++){
+            out[i] = deg; deg += dir;
+            if(deg >= maxDeg){ deg = maxDeg; dir = -1; }
+            if(deg <= 0){ deg = 0; dir = +1; }
+          }
+        } else if(mode==='prime'){
+          const p = primesMod8(len); for(let i=0;i<len;i++) out[i] = p[i];
+        } else if(mode==='lsys'){
+          const a = lsysFib(len); for(let i=0;i<len;i++) out[i] = a[i];
+        }
+        return out;
+      }
+
+      // ---------- Grid ----------
+      function buildLaneGrid(laneIdx, stepsLen){
+        const row = document.createElement('div'); row.className = 'laneRow';
+        const label = document.createElement('div'); label.className = 'laneLabel';
+        label.textContent = `ARR 0${laneIdx+1}`; row.appendChild(label);
+        
+        const gridContainer = document.createElement('div'); gridContainer.className = 'grid-container';
+        const grid = document.createElement('div'); grid.className = 'grid';
+        grid.style.gridTemplateColumns = `repeat(${stepsLen}, 1fr)`;
+        
+        const cells = [];
+        for(let i=0;i<stepsLen;i++){
+          const d = document.createElement('div'); d.className = 'step';
+          const idx = document.createElement('div'); idx.className = 'idx';
+          idx.textContent = (i+1); d.appendChild(idx);
+          grid.appendChild(d); cells.push(d);
+        }
+        gridContainer.appendChild(grid);
+        row.appendChild(gridContainer);
+        stepsGrid.appendChild(row);
+        gridCells[laneIdx] = cells;
+      }
+
+      function buildGrid(){
+        stepsGrid.innerHTML = '';
+        for(let l=0;l<laneCount;l++) buildLaneGrid(l, laneSteps[l]);
+      }
+
+      function renderPattern(){
+        for(let l=0;l<laneCount;l++){
+          const N = patterns[l]?.length || 0;
+          for(let i=0;i<N;i++){
+            const cell = gridCells[l][i]; if(!cell) continue;
+            cell.classList.toggle('on', !!patterns[l][i]);
+            cell.classList.toggle('playing', i===visualStep[l]);
+          }
+        }
+      }
+
+      function updateVisualStep(lane, step) {
+        if (!gridCells[lane]) return;
+        const prevStep = visualStep[lane];
+        visualStep[lane] = step;
+        if (gridCells[lane][prevStep]) {
+          gridCells[lane][prevStep].classList.remove('playing');
+        }
+        if (gridCells[lane][step]) {
+          gridCells[lane][step].classList.add('playing');
+        }
+      }
+
+      // ---------- Audio Setup ----------
+      function createReverbImpulse(ctx, duration=3, decay=2.0) {
+        const length = ctx.sampleRate * duration;
+        const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+        const L = impulse.getChannelData(0), R = impulse.getChannelData(1);
+        for (let i = 0; i < length; i++) {
+            const n = i===0 ? 0 : Math.pow(1 - i / length, decay);
+            L[i] = (Math.random() * 2 - 1) * n;
+            R[i] = (Math.random() * 2 - 1) * n;
+        }
+        return impulse;
+      }
+
+      function setupAudio(){
+        if(audioCtx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+
+        masterGain = audioCtx.createGain(); masterGain.gain.value = 0.0;
+        finalVol = audioCtx.createGain(); finalVol.gain.value = +masterVol.value;
+
+        comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-12, audioCtx.currentTime);
+        comp.knee.setValueAtTime(24, audioCtx.currentTime);
+        comp.ratio.setValueAtTime(4, audioCtx.currentTime);
+        comp.attack.setValueAtTime(0.003, audioCtx.currentTime);
+        comp.release.setValueAtTime(0.12, audioCtx.currentTime);
+
+        limiter = audioCtx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-4, audioCtx.currentTime);
+        limiter.knee.setValueAtTime(0, audioCtx.currentTime);
+        limiter.ratio.setValueAtTime(20, audioCtx.currentTime);
+        limiter.attack.setValueAtTime(0.001, audioCtx.currentTime);
+        limiter.release.setValueAtTime(0.05, audioCtx.currentTime);
+
+        dcBlock = audioCtx.createBiquadFilter();
+        dcBlock.type = 'highpass'; dcBlock.frequency.setValueAtTime(20, audioCtx.currentTime);
+        dcBlock.Q.setValueAtTime(0.707, audioCtx.currentTime);
+
+        filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass'; filter.frequency.value = +cutoff.value;
+        filter.Q.value = +resonance.value || 1;
+
+        // Delay setup
+        delayNode = audioCtx.createDelay(1.0); delayNode.delayTime.value = +dTime.value;
+        fbGain = audioCtx.createGain(); fbGain.gain.value = +dFb.value;
+        dryGain = audioCtx.createGain(); dryGain.gain.value = 1 - (+dMix.value);
+        wetGain = audioCtx.createGain(); wetGain.gain.value = +dMix.value;
+
+        // Reverb setup
+        reverbNode = audioCtx.createConvolver();
+        reverbNode.buffer = createReverbImpulse(audioCtx, 3.0, 2.5);
+        revWetGain = audioCtx.createGain(); revWetGain.gain.value = +rMix.value;
+        revDryGain = audioCtx.createGain(); revDryGain.gain.value = 1 - (+rMix.value);
+
+        // Visualizer Analyzer
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+
+        // Pre-Filter Mixers
+        for(let l=0;l<MAX_LANES;l++){
+          const g = audioCtx.createGain(); g.gain.value = (l===0?+vol1.value:(l===1?+vol2.value:+vol3.value));
+          const p = audioCtx.createStereoPanner(); p.pan.value = (l===0?+pan1.value:(l===1?+pan2.value:+pan3.value));
+          g.connect(p).connect(filter);
+          laneGains[l] = g; lanePans[l] = p;
+        }
+
+        droneGain = audioCtx.createGain(); droneGain.gain.value = +droneVol.value;
+        droneGain.connect(filter);
+
+        // Routing: Filter -> Delay -> Reverb -> Master
+        filter.connect(delayNode);
+        delayNode.connect(fbGain).connect(delayNode);
+        
+        filter.connect(dryGain).connect(reverbNode); // Dry path into Reverb
+        delayNode.connect(wetGain).connect(reverbNode); // Delay wet path into Reverb
+        
+        // Reverb split
+        filter.connect(revDryGain).connect(comp);
+        wetGain.connect(revDryGain); // Also pass delay dry through reverb dry
+        reverbNode.connect(revWetGain).connect(comp);
+
+        // Master Chain
+        comp.connect(dcBlock).connect(limiter).connect(masterGain).connect(finalVol);
+        finalVol.connect(analyser).connect(audioCtx.destination);
+
+        driftDetuneCS = audioCtx.createConstantSource(); driftDetuneCS.offset.value = 0.0; driftDetuneCS.start();
+        driftCutoffCS = audioCtx.createConstantSource(); driftCutoffCS.offset.value = 0.0; driftCutoffCS.start();
+        driftCutoffCS.connect(filter.frequency);
+      }
+
+      function drawVisualizer() {
+        if (!analyser || !isRunning) return;
+        animationFrameId = requestAnimationFrame(drawVisualizer);
+        
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteTimeDomainData(data);
+        
+        // Clear background
+        canvasCtx.fillStyle = '#020617'; // Slate 950
+        canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        canvasCtx.lineWidth = 2;
+        canvasCtx.strokeStyle = 'rgba(6, 182, 212, 0.9)'; // Cyan 500
+        canvasCtx.beginPath();
+        
+        const sliceWidth = canvas.width * 1.0 / analyser.frequencyBinCount;
+        let x = 0;
+        
+        for (let i = 0; i < analyser.frequencyBinCount; i++) {
+            const v = data[i] / 128.0;
+            const y = v * canvas.height / 2;
+            
+            if (i === 0) canvasCtx.moveTo(x, y);
+            else canvasCtx.lineTo(x, y);
+            x += sliceWidth;
+        }
+        
+        canvasCtx.lineTo(canvas.width, canvas.height / 2);
+        canvasCtx.stroke();
+      }
+
+      function tearDownAudio(){
+        if(!audioCtx) return;
+        try{
+          stopDrift(); stopDrone(); cancelAnimationFrame(animationFrameId);
+          for(let l=0;l<MAX_LANES;l++){
+            try{ laneGains[l] && laneGains[l].disconnect(); lanePans[l] && lanePans[l].disconnect(); }catch(_){}
+          }
+          droneGain?.disconnect(); wetGain?.disconnect(); dryGain?.disconnect();
+          delayNode?.disconnect(); fbGain?.disconnect(); filter?.disconnect();
+          reverbNode?.disconnect(); revWetGain?.disconnect(); revDryGain?.disconnect();
+          comp?.disconnect(); limiter?.disconnect(); dcBlock?.disconnect();
+          masterGain?.disconnect(); finalVol?.disconnect(); analyser?.disconnect();
+          driftDetuneCS?.disconnect(); driftCutoffCS?.disconnect();
+        } catch(_) {}
+      }
+
+      // ---------- Envelopes & Presets ----------
+      function envBase(vca, time, stepDur){
+        const dez = 0.008, attack = 0.01;
+        const relLimit = Math.max(0.06, +release.value || 0.3);
+        const gatePct = (+gate.value || 80) / 100;
+        const noteDur = clamp(stepDur * gatePct, 0.03, relLimit);
+
+        vca.gain.cancelScheduledValues(time);
+        vca.gain.setValueAtTime(Math.max(0.0001, vca.gain.value), time);
+        vca.gain.setTargetAtTime(0.6, time, attack);
+        vca.gain.setTargetAtTime(0.4, time + attack + 0.04, dez);
+        vca.gain.setTargetAtTime(0.0015, time + noteDur - 0.01, 0.02);
+        return noteDur;
+      }
+      function attachDetuneDrift(osc){ if(driftDetuneCS && osc && osc.detune){ try{ driftDetuneCS.connect(osc.detune); }catch(_){ } } }
+
+      function makePure(time, freq, wave, stepDur, dest){
+        const osc = audioCtx.createOscillator(); const vca = audioCtx.createGain();
+        osc.type = wave; osc.frequency.setValueAtTime(freq, time);
+        if(osc.detune) osc.detune.setValueAtTime((Math.random()*1.6 - 0.8), time);
+        attachDetuneDrift(osc);
+        const noteDur = envBase(vca, time, stepDur);
+        osc.connect(vca).connect(dest||filter);
+        osc.start(time + 0.001); osc.stop(time + noteDur + 0.08);
+        osc.onended = () => { try{ vca.disconnect(); }catch(_){} };
+        return noteDur;
+      }
+
+      function makeBells(time, freq, stepDur, dest){
+        const car = audioCtx.createOscillator(); car.type='sine'; car.frequency.setValueAtTime(freq, time);
+        if(car.detune) car.detune.setValueAtTime((Math.random()*1.6 - 0.8), time);
+        attachDetuneDrift(car);
+        const vca = audioCtx.createGain();
+        const mod = audioCtx.createOscillator(); mod.type='sine'; mod.frequency.setValueAtTime(freq * 2.0, time);
+        const modGain = audioCtx.createGain(); const indexHz = Math.max(1, freq * 1.5);
+        modGain.gain.setValueAtTime(0.001, time); modGain.gain.linearRampToValueAtTime(indexHz, time + 0.006); modGain.gain.exponentialRampToValueAtTime(1.0, time + 0.25);
+        mod.connect(modGain).connect(car.frequency);
+
+        const relLimit = Math.max(0.25, +release.value || 0.6);
+        const noteDur = clamp(stepDur * ((+gate.value || 80)/100) * 1.4, 0.12, relLimit);
+        vca.gain.cancelScheduledValues(time); vca.gain.setValueAtTime(0.0001, time); vca.gain.setTargetAtTime(0.7, time, 0.006); vca.gain.setTargetAtTime(0.0012, time + noteDur, Math.max(0.03, 0.008));
+
+        car.connect(vca).connect(dest||filter);
+        car.start(time + 0.001); mod.start(time + 0.001);
+        car.stop(time + noteDur + 0.15); mod.stop(time + noteDur + 0.15);
+        car.onended = () => { try{ vca.disconnect(); }catch(_){} };
+        return noteDur;
+      }
+
+      function makeWurli(time, freq, stepDur, dest){
+        const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
+        o1.type='triangle'; o2.type='triangle'; o1.frequency.setValueAtTime(freq, time); o2.frequency.setValueAtTime(freq, time);
+        if(o2.detune) o2.detune.setValueAtTime(+3 + (Math.random()*1.6 - 0.8), time);
+        if(o1.detune) o1.detune.setValueAtTime((Math.random()*1.6 - 0.8), time);
+        attachDetuneDrift(o1); attachDetuneDrift(o2);
+
+        const vca = audioCtx.createGain();
+        const lfo = audioCtx.createOscillator(), lfoGain = audioCtx.createGain();
+        lfo.type='sine'; lfo.frequency.setValueAtTime(5.0, time); lfoGain.gain.setValueAtTime(0.0, time); lfoGain.gain.linearRampToValueAtTime(0.08, time + 0.04);
+        lfo.connect(lfoGain).connect(vca.gain);
+
+        const noteDur = clamp(stepDur * ((+gate.value || 80)/100) * 1.2, 0.06, Math.max(0.1, +release.value || 0.4));
+        vca.gain.cancelScheduledValues(time); vca.gain.setValueAtTime(0.0001, time); vca.gain.linearRampToValueAtTime(0.55, time + 0.02); vca.gain.setTargetAtTime(0.0015, time + noteDur, 0.03);
+
+        o1.connect(vca).connect(dest||filter); o2.connect(vca);
+        o1.start(time + 0.001); o2.start(time + 0.001); lfo.start(time + 0.001);
+        o1.stop(time + noteDur + 0.15); o2.stop(time + noteDur + 0.15); lfo.stop(time + noteDur + 0.2);
+        o1.onended = () => { try{ vca.disconnect(); }catch(_){} };
+        return noteDur;
+      }
+
+      function makePad(time, freq, stepDur, dest){
+        const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
+        o1.type='sawtooth'; o2.type='sawtooth'; o1.frequency.setValueAtTime(freq, time); o2.frequency.setValueAtTime(freq, time);
+        if(o1.detune) o1.detune.setValueAtTime(-5 + (Math.random()*1.6 - 0.8), time);
+        if(o2.detune) o2.detune.setValueAtTime(+5 + (Math.random()*1.6 - 0.8), time);
+        attachDetuneDrift(o1); attachDetuneDrift(o2);
+
+        const localLP = audioCtx.createBiquadFilter(); localLP.type='lowpass'; localLP.frequency.setValueAtTime(Math.min(3000, +cutoff.value), time); localLP.Q.value = 0.5;
+        const vca = audioCtx.createGain();
+        const noteDur = clamp(stepDur * ((+gate.value || 80)/100) * 1.5, 0.08, Math.max(0.2, +release.value || 0.6));
+
+        vca.gain.cancelScheduledValues(time); vca.gain.setValueAtTime(0.0001, time); vca.gain.linearRampToValueAtTime(0.5, time + 0.03); vca.gain.setTargetAtTime(0.0015, time + noteDur, 0.03);
+
+        o1.connect(localLP); o2.connect(localLP); localLP.connect(vca).connect(dest||filter);
+        o1.start(time + 0.001); o2.start(time + 0.001);
+        o1.stop(time + noteDur + 0.2); o2.stop(time + noteDur + 0.2);
+        o1.onended = () => { try{ vca.disconnect(); localLP.disconnect(); }catch(_){} };
+        return noteDur;
+      }
+
+      function makeGlass(time, freq, stepDur, dest){
+        const vca = audioCtx.createGain();
+        const base = audioCtx.createOscillator(); base.type='sine'; base.frequency.setValueAtTime(freq, time);
+        const p5 = audioCtx.createOscillator(); p5.type='sine'; p5.frequency.setValueAtTime(freq * Math.pow(2, 7/12), time);
+        const p2 = audioCtx.createOscillator(); p2.type='sine'; p2.frequency.setValueAtTime(freq * 2, time);
+
+        if(base.detune) base.detune.setValueAtTime((Math.random()*1.6 - 0.8), time);
+        if(p5.detune) p5.detune.setValueAtTime((Math.random()*1.6 - 0.8), time);
+        if(p2.detune) p2.detune.setValueAtTime((Math.random()*1.6 - 0.8), time);
+        attachDetuneDrift(base); attachDetuneDrift(p5); attachDetuneDrift(p2);
+
+        const mix5 = audioCtx.createGain(); mix5.gain.setValueAtTime(0.18, time);
+        const mix2 = audioCtx.createGain(); mix2.gain.setValueAtTime(0.10, time);
+
+        const lfo = audioCtx.createOscillator(), lfoGain = audioCtx.createGain();
+        lfo.type='sine'; lfo.frequency.setValueAtTime(3.2, time); lfoGain.gain.setValueAtTime(0.0, time); lfoGain.gain.linearRampToValueAtTime(0.07, time + 0.04);
+        lfo.connect(lfoGain).connect(vca.gain);
+
+        const noteDur = envBase(vca, time, stepDur);
+        base.connect(vca); p5.connect(mix5).connect(vca); p2.connect(mix2).connect(vca); vca.connect(dest||filter);
+
+        base.start(time + 0.001); p5.start(time + 0.001); p2.start(time + 0.001); lfo.start(time + 0.001);
+        base.stop(time + noteDur + 0.15); p5.stop(time + noteDur + 0.15); p2.stop(time + noteDur + 0.15); lfo.stop(time + noteDur + 0.2);
+        base.onended = () => { try{ vca.disconnect(); }catch(_){} };
+        return noteDur;
+      }
+
+      function triggerVoice(time, freq, wave='sine', stepDur=0.25, laneIdx=0){
+        if(!audioCtx) return;
+        const baseCut = +cutoff.value;
+        filter.frequency.cancelScheduledValues(time); filter.frequency.setTargetAtTime(baseCut, time, 0.02);
+
+        const dest = laneGains[laneIdx] || filter;
+        let dur; const preset = presetSel ? presetSel.value : 'pure';
+        if(preset === 'bells') dur = makeBells(time, freq, stepDur, dest);
+        else if(preset === 'wurli') dur = makeWurli(time, freq, stepDur, dest);
+        else if(preset === 'pad') dur = makePad(time, freq, stepDur, dest);
+        else if(preset === 'glass') dur = makeGlass(time, freq, stepDur, dest);
+        else dur = makePure(time, freq, wave, stepDur, dest);
+
+        // Bloom
+        const amt = (+bloomAmt.value || 0) / 100, rise = +bloomRate.value || 0.6, depthN = Math.max(0, Math.min(4, +bloomDepth.value || 0));
+        if(amt > 0 && depthN > 0){
+          const SEMI = [12, 19, 24, 31].slice(0, depthN);
+          const perVoiceBase = 0.33 * amt;
+          SEMI.forEach((semitones, idx) => {
+            const shOsc = audioCtx.createOscillator(), shGain = audioCtx.createGain();
+            shOsc.type = 'sine'; shOsc.frequency.setValueAtTime(freq * Math.pow(2, semitones/12), time);
+            if (shOsc.detune) shOsc.detune.setValueAtTime((Math.random()*2 - 1) * 6, time);
+            attachDetuneDrift(shOsc);
+            const target = perVoiceBase * (1 - idx*0.18);
+            shGain.gain.setValueAtTime(0.0003, time); shGain.gain.linearRampToValueAtTime(Math.max(0.0006, target), time + rise);
+            shGain.gain.setTargetAtTime(0.0015, time + Math.max(rise*0.8, dur), 0.08);
+            shOsc.connect(shGain).connect(dest);
+            shOsc.start(time + 0.001); shOsc.stop(time + Math.max(dur, rise) + 0.22);
+            shOsc.onended = () => { try{ shGain.disconnect(); }catch(_){} };
+          });
+        }
+      }
+
+      function startDrift(){
+        if(!audioCtx || !driftDetuneCS || !driftCutoffCS) return;
+        const tick = () => {
+          const now = audioCtx.currentTime;
+          const rate = Math.max(0.2, +driftRate.value || 3.0), tc = rate * 0.5;
+          const dCents = Math.max(0, +driftDetune.value || 0), cHz = Math.max(0, +driftCutoff.value || 0);
+          driftDetuneCS.offset.cancelScheduledValues(now); driftDetuneCS.offset.setTargetAtTime((Math.random()*2 - 1) * dCents, now, tc);
+          const safeTarget = clamp((Math.random()*2 - 1) * cHz, -Math.min(cHz, Math.max(20, (+cutoff.value)*0.95)), Math.min(cHz, Math.max(20, (+cutoff.value)*0.95)));
+          driftCutoffCS.offset.cancelScheduledValues(now); driftCutoffCS.offset.setTargetAtTime(safeTarget, now, tc);
+        };
+        if(driftTimer){ clearInterval(driftTimer); } tick();
+        driftTimer = setInterval(tick, Math.max(200, (+driftRate.value||3.0) * 1000));
+      }
+      function stopDrift(){
+        if(!audioCtx) return;
+        if(driftTimer){ clearInterval(driftTimer); driftTimer=null; }
+        if(driftDetuneCS) driftDetuneCS.offset.setTargetAtTime(0.0, audioCtx.currentTime, 0.3);
+        if(driftCutoffCS) driftCutoffCS.offset.setTargetAtTime(0.0, audioCtx.currentTime, 0.3);
+      }
+
+      function buildChordDegrees(rootDeg, mode){
+        if(mode==='seventh') return [rootDeg, rootDeg+2, rootDeg+4, rootDeg+6];
+        if(mode==='sus2')    return [rootDeg, rootDeg+1, rootDeg+4];
+        return [rootDeg, rootDeg+2, rootDeg+4]; 
+      }
+      function scheduleDroneChord(atTime){
+        if(!audioCtx || !droneGain) return;
+        const baseMidi = 36 + (NOTE_INDEX[rootSel.value] || 0);
+        const barDur = 60.0 / (+tempo.value) * 4;
+        const stepDur = barDur * (+droneBars.value || 4) * 0.95;
+        const r = Math.random(); nextDroneDegree = Math.max(0, Math.min(14, nextDroneDegree + (r<0.25 ? -1 : (r>0.75 ? +1 : 0))));
+        const degs = buildChordDegrees(nextDroneDegree, droneMode.value);
+        const spread = Math.max(0, Math.min(2, +droneSpread.value||0));
+        degs.forEach((d,i)=>{
+          const f = midiToHz(degreeToMidi(baseMidi, d, SCALES[scaleSel.value] || SCALES.maj));
+          makePad(atTime + i*0.02, f, stepDur, droneGain);
+          if(spread>=1) makePad(atTime + i*0.02 + 0.03, f*2, stepDur*0.9, droneGain);
+          if(spread>=2) makePad(atTime + i*0.02 + 0.05, f/2, stepDur*0.9, droneGain);
+        });
+      }
+      function startDrone(){
+        if(!audioCtx || !droneOn.checked) return;
+        if(droneTimer){ clearInterval(droneTimer); droneTimer=null; }
+        scheduleDroneChord(audioCtx.currentTime + 0.08);
+        droneTimer = setInterval(()=>scheduleDroneChord(audioCtx.currentTime + 0.04), Math.max(200, (+droneBars.value || 4) * (60.0 / (+tempo.value) * 4) * 1000));
+      }
+      function stopDrone(){ if(droneTimer){ clearInterval(droneTimer); droneTimer=null; } }
+
+      function secondsPerStep(l){
+        const base = 60.0 / (+tempo.value) / 2;
+        const sw = +swing.value / 100;
+        return base * (((currentStep[l] % 2) === 1) ? (1 + sw) : (1 - sw));
+      }
+      function scheduleAhead(){
+        const horizon = 0.12;
+        while(audioCtx){
+          let did = false;
+          for(let l=0;l<laneCount;l++){
+            if(nextNoteTime[l] < audioCtx.currentTime + horizon){
+              did = true;
+              const sp = secondsPerStep(l);
+              const schedTime = Math.max(audioCtx.currentTime + 0.005, nextNoteTime[l] + ((Math.random()*2 - 1) * (sp * ((+jitter.value || 0) / 100))));
+              
+              const stepToPlay = currentStep[l];
+              if(patterns[l] && patterns[l][stepToPlay] === 1){
+                const midi = degreeToMidi(48 + (NOTE_INDEX[rootSel.value] || 0), pitches[l][stepToPlay % pitches[l].length] || 0, SCALES[scaleSel.value] || SCALES.maj);
+                triggerVoice(schedTime, midiToHz(midi), waveSel.value, sp, l);
+              }
+              setTimeout(() => { 
+                if (isRunning) updateVisualStep(l, stepToPlay); 
+              }, Math.max(0, (schedTime - (audioCtx?audioCtx.currentTime:0)) * 1000));
+              nextNoteTime[l] += sp; currentStep[l] = (stepToPlay + 1) % laneSteps[l];
+            }
+          }
+          if(!did) break;
+        }
+      }
+      function startScheduler(){
+        if(!audioCtx) return;
+        const startAt = audioCtx.currentTime + 0.06;
+        for(let l=0;l<laneCount;l++){ nextNoteTime[l] = startAt; currentStep[l] = 0; visualStep[l] = 0; }
+        renderPattern();
+        scheduleTimer = setInterval(scheduleAhead, 25);
+      }
+      function stopScheduler(){ if(scheduleTimer){ clearInterval(scheduleTimer); scheduleTimer = null; } }
+
+      function rebuild(){
+        laneCount = parseInt(lanesSel.value,10) || 2;
+        laneSteps[0] = +steps1.value; laneSteps[1] = +steps2.value; laneSteps[2] = (laneCount>=3 ? +steps3.value : 0);
+        const d = +depth.value, randPct = +rand.value || 0, mutationPct = +mutation.value || 0;
+        for(let l=0;l<laneCount;l++){
+          patterns[l] = fractalRhythm(d, laneSteps[l], rhythmRule.value, randPct, mutationPct);
+          pitches[l]  = fractalMelody(laneSteps[l], melodyRule.value, randPct);
+        }
+        buildGrid();
+        for(let l=0;l<laneCount;l++){ currentStep[l] = 0; visualStep[l] = 0; }
+        renderPattern();
+        
+        const maxE = Math.max(1, (+steps1.value|0) - 1); ePulses.max = String(maxE);
+        if(+ePulses.value > maxE){ ePulses.value = String(maxE); setText('ePulsesVal', maxE); }
+      }
+
+      function updateLaneMix(){
+        if(!audioCtx) return;
+        const t = audioCtx.currentTime;
+        laneGains[0]?.gain.setTargetAtTime(+vol1.value, t, 0.03); lanePans[0] && (lanePans[0].pan.value = +pan1.value);
+        laneGains[1]?.gain.setTargetAtTime(+vol2.value, t, 0.03); lanePans[1] && (lanePans[1].pan.value = +pan2.value);
+        laneGains[2]?.gain.setTargetAtTime(+vol3.value, t, 0.03); lanePans[2] && (lanePans[2].pan.value = +pan3.value);
+        droneGain?.gain.setTargetAtTime(+droneVol.value, t, 0.03);
+      }
+
+      function setRunningUI(running){
+        isRunning = running; startBtn.disabled = running; stopBtn.disabled = !running;
+        statusDot.className = `w-2.5 h-2.5 rounded-full ml-3 transition-all duration-300 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)] ${running ? 'bg-cyan-400 shadow-[0_0_10px_#22d3ee]' : 'bg-slate-700'}`;
+      }
+
+      startBtn.addEventListener('click', async () => {
+        setupAudio();
+        if(audioCtx?.state === 'suspended'){ try{ await audioCtx.resume(); }catch(_){ } }
+        masterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime); masterGain.gain.setTargetAtTime(0.85, audioCtx.currentTime, 0.05);
+        rebuild(); setRunningUI(true); startScheduler(); startDrift();
+        if(droneOn.checked) startDrone();
+        drawVisualizer(); // start visualizer
+      });
+
+      stopBtn.addEventListener('click', () => {
+        if(!audioCtx) return;
+        stopDrift(); stopDrone(); masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03); stopScheduler();
+        setTimeout(() => {
+          for(let l=0;l<laneCount;l++) { currentStep[l]=0; visualStep[l]=0; }
+          renderPattern(); setRunningUI(false); tearDownAudio();
+        }, 90);
+      });
+
+      // UI Bindings
+      const bindVal = (input, readout, fmt=(v)=>v, extraCb) => {
+        if(!input) return;
+        const sync = ()=> { if(readout){ setText(readout.id, fmt(input.value)); } };
+        input.addEventListener('input', () => {
+          sync();
+          if(!audioCtx){ if(extraCb) extraCb(); return; }
+          const now = audioCtx.currentTime;
+          
+          if(input===masterVol && finalVol) { finalVol.gain.setTargetAtTime(+masterVol.value, now, 0.03); }
+          if(input===cutoff && filter) filter.frequency.setTargetAtTime(+cutoff.value, now, 0.03);
+          if(input===resonance && filter) filter.Q.setTargetAtTime(Math.max(0.0001, +resonance.value || 1), now, 0.03);
+          if((input===dTime || input===dFb || input===dMix) && delayNode){
+            delayNode.delayTime.setTargetAtTime(+dTime.value, now, 0.02);
+            fbGain.gain.setTargetAtTime(clamp(+dFb.value, 0, 0.95), now, 0.03);
+            wetGain?.gain.setTargetAtTime(+dMix.value, now, 0.03); dryGain?.gain.setTargetAtTime(1 - (+dMix.value), now, 0.03);
+          }
+          if(input===rMix && revWetGain) {
+            revWetGain.gain.setTargetAtTime(+rMix.value, now, 0.03);
+            revDryGain.gain.setTargetAtTime(1 - (+rMix.value), now, 0.03);
+          }
+          if([steps1,steps2,steps3,depth,rand,mutation,rhythmRule,melodyRule,ePulses].includes(input)) rebuild();
+          if([vol1,vol2,vol3,pan1,pan2,pan3,droneVol].includes(input)) updateLaneMix();
+          if([tempo,droneBars].includes(input)) { if(isRunning){ stopDrone(); if(droneOn.checked) startDrone(); } }
+          if(input===driftRate && isRunning) startDrift();
+          if(extraCb) extraCb();
+        }); sync();
+      };
+
+      bindVal(tempo, tempoVal, Math.round); 
+      bindVal(masterVol, masterVolVal, v => Math.round(v * 100));
+      
+      bindVal(steps1, stepsVal, Math.round); bindVal(steps2, steps2Val, Math.round); bindVal(steps3, steps3Val, Math.round);
+      bindVal(depth, depthVal, Math.round); bindVal(cutoff, cutoffVal, Math.round); bindVal(resonance, resonanceVal, v=>(+v).toFixed(2));
+      bindVal(release, releaseVal, v=>(+v).toFixed(2)); bindVal(dTime, dTimeVal, v=>(+v).toFixed(2)); bindVal(dFb, dFbVal, v=>(+v).toFixed(2));
+      bindVal(dMix, dMixVal, v=>(+v).toFixed(2)); bindVal(rMix, rMixVal, v=>(+v).toFixed(2)); bindVal(swing, swingVal, Math.round);
+      bindVal(jitter, jitterVal, Math.round); bindVal(gate, gateVal, Math.round); bindVal(rand, randVal, Math.round);
+      bindVal(mutation, mutationVal, Math.round); bindVal(bloomAmt, bloomAmtVal, Math.round); bindVal(bloomRate, bloomRateVal, v=>(+v).toFixed(2));
+      bindVal(bloomDepth, bloomDepthVal, Math.round); bindVal(driftDetune, driftDetuneVal, v=>(+v).toFixed(1));
+      bindVal(driftCutoff, driftCutoffVal, Math.round); bindVal(driftRate, driftRateVal, v=>(+v).toFixed(1));
+      bindVal(vol1, vol1Val, v=>(+v).toFixed(2)); bindVal(vol2, vol2Val, v=>(+v).toFixed(2)); bindVal(vol3, vol3Val, v=>(+v).toFixed(2));
+      bindVal(droneVol, droneVolVal, v=>(+v).toFixed(2)); bindVal(droneBars, droneBarsVal, Math.round); bindVal(droneSpread, droneSpreadVal, Math.round);
+
+      rhythmRule.addEventListener('change', ()=>{ ePulsesGroup.classList.toggle('hidden', rhythmRule.value!=='euclid'); rebuild(); });
+      melodyRule.addEventListener('change', rebuild); lanesSel.addEventListener('change', () => { 
+        const is3 = lanesSel.value==='3'; steps3Group.classList.toggle('hidden', !is3); lane3MixGroup.classList.toggle('hidden', !is3Lanes); rebuild(); 
+      });
+      droneOn.addEventListener('change', ()=>{ if(isRunning){ stopDrone(); if(droneOn.checked) startDrone(); } });
+
+      ePulsesGroup.classList.toggle('hidden', rhythmRule.value!=='euclid');
+      const is3Lanes = lanesSel.value==='3'; steps3Group.classList.toggle('hidden', !is3Lanes); lane3MixGroup.classList.toggle('hidden', !is3Lanes);
+      rebuild();
+
+      document.addEventListener('visibilitychange', () => { if(document.hidden && isRunning) stopBtn.click(); });
+    });
+  </script>
+</body>
+</html>
